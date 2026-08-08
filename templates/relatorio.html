@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="header">
+    <h3>👤 {{ user_name }}</h3>
+    <a href="{{ url_for('logout') }}" class="btn-sair">Sair</a>
+</div>
+
+<h2>📊 Relatório de Estoque</h2>
+
+<div class="resumo-geral">
+    <p>📦 Total de itens lidos: <strong>{{ total_geral }}</strong></p>
+</div>
+
+{% if resumo %}
+<table>
+    <thead>
+        <tr>
+            <th>EAN</th>
+            <th>Descrição</th>
+            <th>Marca</th>
+            <th>Preço</th>
+            <th>Qtd</th>
+            <th>Reg.</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for item in resumo %}
+        <tr>
+            <td><strong>{{ item.codigo_barras }}</strong></td>
+            <td>{{ item.descricao[:35] }}{% if item.descricao|length > 35 %}...{% endif %}</td>
+            <td>{{ item.marca }}</td>
+            <td>R$ {{ "%.2f"|format(item.preco_final) }}</td>
+            <td>{{ item.total_qtd }}</td>
+            <td>{{ item.total_registros }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+<div class="acoes-finais">
+    <a href="{{ url_for('exportar_csv') }}" class="btn-primario btn-full">📥 Baixar CSV</a>
+    <a href="{{ url_for('leitura') }}" class="btn-secundario btn-full">⬅️ Voltar à Leitura</a>
+</div>
+{% else %}
+<p class="vazio">Nenhum dado para exibir.</p>
+<a href="{{ url_for('leitura') }}" class="btn-secundario btn-full">⬅️ Voltar</a>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="header">
+    <h3>📤 Upload de Planilha</h3>
+    <a href="{{ url_for('leitura') }}" class="btn-sair">⬅️ Voltar</a>
+</div>
+
+<div class="upload-area">
+    <p class="info-text">
+        Envie sua planilha <strong>.xlsx</strong> com os produtos.<br>
+        O sistema reconhece automaticamente as colunas.
+    </p>
+    
+    <div class="colunas-esperadas">
+        <h4>📋 Colunas esperadas:</h4>
+        <code>Ref. | Descrição | Marca | Info. | Lanç. | Emb. | EAN | NCM | Preço | IPI (%) | S.T. (%) | Preço Final</code>
+    </div>
+    
+    <form method="POST" enctype="multipart/form-data" class="form-upload">
+        <input type="file" name="arquivo" accept=".xlsx,.xls" required>
+        <button type="submit" class="btn-primario btn-full">📤 Enviar Planilha</button>
+    </form>
+    
+    <div class="stats">
+        <p>📦 Produtos cadastrados: <strong>{{ total_produtos }}</strong></p>
+    </div>
+</div>
+{% endblock %}

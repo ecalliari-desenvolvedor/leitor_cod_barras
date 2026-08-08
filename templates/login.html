@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="login-box">
+    <h2>📦 Levantamento de Estoque</h2>
+    <form method="POST">
+        <input type="text" name="username" placeholder="Usuário" required autofocus>
+        <input type="password" name="password" placeholder="Senha" required>
+        <button type="submit">Entrar</button>
+    </form>
+    <p style="font-size: 0.85em; color: #666; margin-top: 15px;">
+        Login de teste: <strong>cliente1</strong> / Senha: <strong>123456</strong>
+    </p>
+</div>
+{% endblock %}

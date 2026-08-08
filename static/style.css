@@ -1,0 +1,358 @@
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: #f0f2f5;
+    color: #333;
+    line-height: 1.5;
+}
+
+.container {
+    max-width: 600px;
+    margin: 0 auto;
+    padding: 15px;
+}
+
+/* Login */
+.login-box {
+    background: white;
+    padding: 30px 20px;
+    border-radius: 12px;
+    margin-top: 50px;
+    text-align: center;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+}
+
+.login-box h2 {
+    margin-bottom: 20px;
+    color: #1a73e8;
+}
+
+.login-box input {
+    width: 100%;
+    padding: 14px;
+    margin: 8px 0;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    font-size: 16px;
+}
+
+.login-box button {
+    width: 100%;
+    padding: 14px;
+    background: #1a73e8;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    font-size: 16px;
+    font-weight: bold;
+    cursor: pointer;
+    margin-top: 10px;
+}
+
+/* Header */
+.header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 15px;
+}
+
+.btn-sair {
+    color: #ea4335;
+    text-decoration: none;
+    font-weight: bold;
+    font-size: 14px;
+}
+
+/* Câmera */
+.camera-area {
+    background: white;
+    padding: 15px;
+    border-radius: 12px;
+    margin-bottom: 15px;
+    text-align: center;
+}
+
+#camera-container {
+    width: 100%;
+    height: 220px;
+    background: #000;
+    border-radius: 8px;
+    overflow: hidden;
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+#video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.camera-controls {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+    flex-wrap: wrap;
+}
+
+.status-text {
+    font-size: 13px;
+    color: #666;
+    margin-top: 8px;
+}
+
+/* Formulário */
+.form-area {
+    background: white;
+    padding: 15px;
+    border-radius: 12px;
+    margin-bottom: 15px;
+}
+
+.form-group {
+    margin-bottom: 12px;
+}
+
+.form-group label {
+    display: block;
+    font-weight: 600;
+    margin-bottom: 5px;
+    font-size: 14px;
+}
+
+.form-group input {
+    width: 100%;
+    padding: 12px;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    font-size: 16px;
+}
+
+/* Botões */
+.btn-primario {
+    background: #1a73e8;
+    color: white;
+    border: none;
+    padding: 12px 20px;
+    border-radius: 8px;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-block;
+    text-align: center;
+}
+
+.btn-secundario {
+    background: #5f6368;
+    color: white;
+    border: none;
+    padding: 12px 20px;
+    border-radius: 8px;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-block;
+    text-align: center;
+}
+
+.btn-perigo {
+    background: #ea4335;
+    color: white;
+    border: none;
+    padding: 12px 20px;
+    border-radius: 8px;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-block;
+    text-align: center;
+}
+
+.btn-full {
+    width: 100%;
+    margin: 5px 0;
+    display: block;
+}
+
+/* Lista */
+.lista-area {
+    background: white;
+    padding: 15px;
+    border-radius: 12px;
+    margin-bottom: 15px;
+}
+
+.lista-area h3 {
+    margin-bottom: 10px;
+    font-size: 16px;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+}
+
+th, td {
+    padding: 10px 8px;
+    text-align: left;
+    border-bottom: 1px solid #eee;
+}
+
+th {
+    font-weight: 600;
+    color: #555;
+    font-size: 12px;
+    text-transform: uppercase;
+}
+
+.vazio {
+    color: #888;
+    text-align: center;
+    padding: 20px;
+}
+
+/* Ações finais */
+.acoes-finais {
+    margin-top: 10px;
+}
+
+/* Alertas */
+.alert {
+    padding: 12px;
+    border-radius: 8px;
+    margin-bottom: 12px;
+    font-size: 14px;
+}
+
+.alert-success { background: #d4edda; color: #155724; }
+.alert-danger { background: #f8d7da; color: #721c24; }
+.alert-warning { background: #fff3cd; color: #856404; }
+.alert-info { background: #d1ecf1; color: #0c5460; }
+
+h2 {
+    font-size: 20px;
+    margin-bottom: 15px;
+}
+
+/* Upload */
+.upload-area {
+    background: white;
+    padding: 20px;
+    border-radius: 12px;
+    margin-bottom: 15px;
+}
+
+.info-text {
+    color: #555;
+    margin-bottom: 15px;
+    line-height: 1.6;
+}
+
+.colunas-esperadas {
+    background: #f8f9fa;
+    padding: 12px;
+    border-radius: 8px;
+    margin-bottom: 15px;
+    font-size: 13px;
+}
+
+.colunas-esperadas h4 {
+    margin-bottom: 8px;
+    font-size: 14px;
+}
+
+.colunas-esperadas code {
+    display: block;
+    color: #1a73e8;
+    word-break: break-all;
+    font-size: 12px;
+}
+
+.form-upload input[type="file"] {
+    width: 100%;
+    padding: 12px;
+    border: 2px dashed #1a73e8;
+    border-radius: 8px;
+    margin-bottom: 12px;
+    background: #f8f9fa;
+}
+
+.stats {
+    margin-top: 15px;
+    padding-top: 15px;
+    border-top: 1px solid #eee;
+    text-align: center;
+}
+
+/* Produto Preview */
+.produto-card {
+    background: white;
+    padding: 15px;
+    border-radius: 12px;
+    margin-bottom: 15px;
+    border-left: 4px solid;
+}
+
+.produto-card.encontrado {
+    border-left-color: #34a853;
+    background: #e8f5e9;
+}
+
+.produto-card.nao-encontrado {
+    border-left-color: #fbbc04;
+    background: #fff8e1;
+}
+
+.produto-card h4 {
+    font-size: 14px;
+    color: #555;
+    margin-bottom: 5px;
+}
+
+.produto-card .marca {
+    font-size: 13px;
+    color: #666;
+    margin-top: 4px;
+}
+
+.produto-card .preco {
+    font-size: 16px;
+    font-weight: bold;
+    color: #1a73e8;
+    margin-top: 4px;
+}
+
+/* Resumo */
+.resumo-geral {
+    background: #e8f0fe;
+    padding: 12px 15px;
+    border-radius: 8px;
+    margin-bottom: 15px;
+    text-align: center;
+}
+
+.resumo-geral strong {
+    color: #1a73e8;
+    font-size: 18px;
+}
+
+/* Header links */
+.btn-link {
+    color: #1a73e8;
+    text-decoration: none;
+    font-weight: 600;
+    font-size: 14px;
+    margin-right: 12px;
+}

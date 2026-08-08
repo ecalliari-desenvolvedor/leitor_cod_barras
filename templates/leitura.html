@@ -1,0 +1,171 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="header">
+    <h3>👤 {{ user_name }}</h3>
+    <div>
+        <a href="{{ url_for('upload') }}" class="btn-link">📤 Upload</a>
+        <a href="{{ url_for('logout') }}" class="btn-sair">Sair</a>
+    </div>
+</div>
+
+<h2>📷 Leitura de Código de Barras</h2>
+
+<!-- Preview do produto encontrado -->
+<div id="produto-preview" class="produto-card" style="display:none;">
+    <h4 id="preview-titulo">Produto Encontrado</h4>
+    <p id="preview-descricao"></p>
+    <p id="preview-marca" class="marca"></p>
+    <p id="preview-preco" class="preco"></p>
+</div>
+
+<!-- Área da câmera -->
+<div class="camera-area">
+    <div id="camera-container"></div>
+    <div class="camera-controls">
+        <button id="btn-iniciar" class="btn-primario" onclick="iniciarCamera()">▶️ Iniciar Câmera</button>
+        <button id="btn-parar" class="btn-secundario" onclick="pararCamera()" style="display:none;">⏹️ Parar</button>
+    </div>
+    <p id="status-camera" class="status-text">Toque em "Iniciar Câmera" para ativar</p>
+</div>
+
+<!-- Formulário -->
+<div class="form-area">
+    <form method="POST" id="form-leitura">
+        <div class="form-group">
+            <label>Código de Barras (EAN):</label>
+            <input type="text" name="codigo_barras" id="codigo_barras" 
+                   placeholder="Escaneie ou digite..." required autofocus
+                   oninput="buscarProduto(this.value)">
+        </div>
+        <div class="form-group">
+            <label>Quantidade:</label>
+            <input type="number" name="quantidade" id="quantidade" value="1" min="1">
+        </div>
+        <button type="submit" class="btn-primario btn-full">✅ Registrar Item</button>
+    </form>
+</div>
+
+<!-- Últimas leituras -->
+<div class="lista-area">
+    <h3>📝 Últimas Leituras</h3>
+    {% if leituras %}
+    <table>
+        <thead>
+            <tr>
+                <th>Código</th>
+                <th>Descrição</th>
+                <th>Qtd</th>
+                <th>Hora</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in leituras[:15] %}
+            <tr>
+                <td>{{ item.codigo_barras }}</td>
+                <td>{{ item.descricao[:30] }}{% if item.descricao|length > 30 %}...{% endif %}</td>
+                <td>{{ item.quantidade }}</td>
+                <td>{{ item.data_hora[11:16] }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <p class="vazio">Nenhuma leitura registrada ainda.</p>
+    {% endif %}
+</div>
+
+<div class="acoes-finais">
+    <a href="{{ url_for('relatorio') }}" class="btn-primario btn-full">📊 Ver Relatório</a>
+    <a href="{{ url_for('limpar') }}" class="btn-perigo btn-full" 
+       onclick="return confirm('Apagar TODOS os registros?')">🗑️ Limpar Tudo</a>
+</div>
+
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script>
+let html5QrCode;
+let isScanning = false;
+let buscaTimeout;
+
+function iniciarCamera() {
+    document.getElementById('status-camera').textContent = 'Iniciando leitor...';
+    
+    html5QrCode = new Html5Qrcode("camera-container");
+    
+    html5QrCode.start(
+        { facingMode: "environment" },
+        { fps: 10, qrbox: { width: 280, height: 120 } },
+        (decodedText) => {
+            // Código lido!
+            document.getElementById('codigo_barras').value = decodedText;
+            document.getElementById('status-camera').textContent = 'Código: ' + decodedText;
+            navigator.vibrate?.(200);
+            buscarProduto(decodedText);
+            
+            // Auto-focus no campo quantidade
+            document.getElementById('quantidade').focus();
+            document.getElementById('quantidade').select();
+        },
+        (error) => { /* ignore */ }
+    ).then(() => {
+        document.getElementById('btn-iniciar').style.display = 'none';
+        document.getElementById('btn-parar').style.display = 'inline-block';
+        document.getElementById('status-camera').textContent = 'Aponte para o código de barras...';
+        isScanning = true;
+    }).catch(err => {
+        document.getElementById('status-camera').textContent = 'Erro: ' + err;
+    });
+}
+
+function pararCamera() {
+    if (isScanning && html5QrCode) {
+        html5QrCode.stop().then(() => {
+            isScanning = false;
+            document.getElementById('btn-iniciar').style.display = 'inline-block';
+            document.getElementById('btn-parar').style.display = 'none';
+            document.getElementById('status-camera').textContent = 'Câmera desligada.';
+            document.getElementById('camera-container').innerHTML = '';
+        });
+    }
+}
+
+function buscarProduto(ean) {
+    clearTimeout(buscaTimeout);
+    if (ean.length < 8) {
+        document.getElementById('produto-preview').style.display = 'none';
+        return;
+    }
+    
+    buscaTimeout = setTimeout(() => {
+        fetch('/buscar_produto/' + encodeURIComponent(ean))
+            .then(r => r.json())
+            .then(data => {
+                const preview = document.getElementById('produto-preview');
+                if (data.encontrado) {
+                    document.getElementById('preview-descricao').textContent = data.descricao;
+                    document.getElementById('preview-marca').textContent = data.marca ? 'Marca: ' + data.marca : '';
+                    document.getElementById('preview-preco').textContent = data.preco_final ? 
+                        'Preço: R$ ' + parseFloat(data.preco_final).toFixed(2) : '';
+                    preview.style.display = 'block';
+                    preview.className = 'produto-card encontrado';
+                } else {
+                    preview.style.display = 'block';
+                    preview.className = 'produto-card nao-encontrado';
+                    document.getElementById('preview-descricao').textContent = '⚠️ Produto não cadastrado na base';
+                    document.getElementById('preview-marca').textContent = '';
+                    document.getElementById('preview-preco').textContent = '';
+                }
+            });
+    }, 300);
+}
+
+// Auto-limpar e focar após submit
+document.getElementById('form-leitura').addEventListener('submit', function() {
+    setTimeout(() => {
+        document.getElementById('codigo_barras').value = '';
+        document.getElementById('quantidade').value = '1';
+        document.getElementById('produto-preview').style.display = 'none';
+        document.getElementById('codigo_barras').focus();
+    }, 100);
+});
+</script>
+{% endblock %}
