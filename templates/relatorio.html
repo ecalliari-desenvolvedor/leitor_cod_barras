@@ -15,7 +15,7 @@
 <table>
     <thead>
         <tr>
-            <th>EAN</th>
+            <th>Cód.</th>
             <th>Descrição</th>
             <th>Marca</th>
             <th>Preço</th>
@@ -26,7 +26,7 @@
     <tbody>
         {% for item in resumo %}
         <tr>
-            <td><strong>{{ item.codigo_barras }}</strong></td>
+            <td><strong>{{ item.referencia }}</strong></td>
             <td>{{ item.descricao[:35] }}{% if item.descricao|length > 35 %}...{% endif %}</td>
             <td>{{ item.marca }}</td>
             <td>R$ {{ "%.2f"|format(item.preco_final) }}</td>

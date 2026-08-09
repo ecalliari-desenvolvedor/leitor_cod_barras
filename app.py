@@ -158,18 +158,21 @@ def upload():
             filepath = os.path.join(UPLOAD_FOLDER, filename)
             file.save(filepath)
             
-            # Processar Excel
             try:
                 df = pd.read_excel(filepath, dtype=str)
                 
-                # Normalizar nomes das colunas (remover espaços, lowercase)
+                # Normalizar nomes das colunas
                 df.columns = [c.strip().lower().replace('.', '').replace(' ', '_') for c in df.columns]
                 
-                # Mapear colunas esperadas
+                # Mapeamento de colunas
                 mapeamento = {
                     'ref': 'referencia',
                     'referencia': 'referencia',
                     'ref.': 'referencia',
+                    'cod': 'referencia',
+                    'cod.': 'referencia',
+                    'código': 'referencia',
+                    'codigo': 'referencia',
                     'descrição': 'descricao',
                     'descricao': 'descricao',
                     'marca': 'marca',
@@ -196,10 +199,8 @@ def upload():
                     'preco_final': 'preco_final',
                 }
                 
-                # Renomear colunas conhecidas
                 df_renomeado = df.rename(columns=mapeamento)
                 
-                # Garantir que EAN existe
                 if 'ean' not in df_renomeado.columns:
                     flash('Coluna EAN/Código de Barras não encontrada na planilha!', 'danger')
                     return redirect(request.url)
@@ -218,7 +219,6 @@ def upload():
                 for campo in ['preco', 'ipi', 'st', 'preco_final']:
                     df_renomeado[campo] = pd.to_numeric(df_renomeado[campo].astype(str).str.replace(',', '.'), errors='coerce').fillna(0)
                 
-                # Inserir no banco
                 conn = get_db()
                 c = conn.cursor()
                 
@@ -249,7 +249,6 @@ def upload():
                         'preco_final': float(row.get('preco_final', 0)),
                     }
                     
-                    # Verifica se EAN já existe
                     existe = c.execute('SELECT id FROM produtos WHERE ean = ?', (ean,)).fetchone()
                     
                     if existe:
@@ -288,7 +287,6 @@ def upload():
         else:
             flash('Formato inválido. Use .xlsx ou .xls', 'warning')
     
-    # Contar produtos cadastrados
     conn = get_db()
     total_produtos = conn.execute('SELECT COUNT(*) as total FROM produtos').fetchone()['total']
     conn.close()
@@ -303,8 +301,6 @@ def upload():
 def leitura():
     if 'user_id' not in session:
         return redirect(url_for('login'))
-    
-    produto_encontrado = None
     
     if request.method == 'POST':
         codigo = request.form.get('codigo_barras', '').strip()
@@ -321,7 +317,6 @@ def leitura():
         except:
             qtd = 1
         
-        # Buscar produto pelo EAN
         produto = buscar_produto_por_ean(codigo)
         produto_id = produto['id'] if produto else None
         
@@ -345,6 +340,7 @@ def leitura():
     conn = get_db()
     leituras = conn.execute('''
         SELECT l.codigo_barras, l.quantidade, l.data_hora, 
+               COALESCE(p.referencia, '—') as referencia,
                COALESCE(p.descricao, '— Não cadastrado —') as descricao,
                COALESCE(p.marca, '') as marca
         FROM leituras l
@@ -357,7 +353,7 @@ def leitura():
     return render_template('leitura.html', leituras=leituras, user_name=session['user_name'])
 
 # ------------------------------------------------------------
-# BUSCA AJAX DE PRODUTO (para preencher antes de confirmar)
+# BUSCA AJAX DE PRODUTO
 # ------------------------------------------------------------
 
 @app.route('/buscar_produto/<ean>')
@@ -386,7 +382,7 @@ def relatorio():
     conn = get_db()
     resumo = conn.execute('''
         SELECT 
-            l.codigo_barras,
+            COALESCE(p.referencia, '—') as referencia,
             COALESCE(p.descricao, 'Não cadastrado') as descricao,
             COALESCE(p.marca, '') as marca,
             COALESCE(p.preco_final, 0) as preco_final,
@@ -396,11 +392,10 @@ def relatorio():
         FROM leituras l
         LEFT JOIN produtos p ON l.produto_id = p.id
         WHERE l.usuario_id = ? 
-        GROUP BY l.codigo_barras, p.descricao, p.marca, p.preco_final
+        GROUP BY p.referencia, p.descricao, p.marca, p.preco_final
         ORDER BY ultima_leitura DESC
     ''', (session['user_id'],)).fetchall()
     
-    # Total geral
     total_geral = conn.execute('''
         SELECT SUM(quantidade) FROM leituras WHERE usuario_id = ?
     ''', (session['user_id'],)).fetchone()[0] or 0
@@ -418,7 +413,7 @@ def exportar_csv():
     conn = get_db()
     dados = conn.execute('''
         SELECT 
-            l.codigo_barras,
+            COALESCE(p.referencia, '—') as referencia,
             COALESCE(p.descricao, 'Não cadastrado') as descricao,
             COALESCE(p.marca, '') as marca,
             COALESCE(p.preco_final, 0) as preco_final,
@@ -428,15 +423,15 @@ def exportar_csv():
         FROM leituras l
         LEFT JOIN produtos p ON l.produto_id = p.id
         WHERE l.usuario_id = ? 
-        GROUP BY l.codigo_barras, p.descricao, p.marca, p.preco_final
+        GROUP BY p.referencia, p.descricao, p.marca, p.preco_final
     ''', (session['user_id'],)).fetchall()
     conn.close()
     
     output = io.StringIO()
     writer = csv.writer(output)
-    writer.writerow(['EAN', 'Descricao', 'Marca', 'Preco_Final', 'Qtd_Total', 'Total_Registros', 'Ultima_Leitura'])
+    writer.writerow(['Codigo', 'Descricao', 'Marca', 'Preco_Final', 'Qtd_Total', 'Total_Registros', 'Ultima_Leitura'])
     for row in dados:
-        writer.writerow([row['codigo_barras'], row['descricao'], row['marca'],
+        writer.writerow([row['referencia'], row['descricao'], row['marca'],
                          row['preco_final'], row['total_qtd'], row['total_registros'],
                          row['ultima_leitura'][:16]])
     

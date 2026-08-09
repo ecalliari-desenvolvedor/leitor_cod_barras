@@ -13,6 +13,7 @@
 <!-- Preview do produto encontrado -->
 <div id="produto-preview" class="produto-card" style="display:none;">
     <h4 id="preview-titulo">Produto Encontrado</h4>
+    <p id="preview-codigo" class="codigo-produto"></p>
     <p id="preview-descricao"></p>
     <p id="preview-marca" class="marca"></p>
     <p id="preview-preco" class="preco"></p>
@@ -52,7 +53,7 @@
     <table>
         <thead>
             <tr>
-                <th>Código</th>
+                <th>Cód.</th>
                 <th>Descrição</th>
                 <th>Qtd</th>
                 <th>Hora</th>
@@ -61,7 +62,7 @@
         <tbody>
             {% for item in leituras[:15] %}
             <tr>
-                <td>{{ item.codigo_barras }}</td>
+                <td><strong>{{ item.referencia }}</strong></td>
                 <td>{{ item.descricao[:30] }}{% if item.descricao|length > 30 %}...{% endif %}</td>
                 <td>{{ item.quantidade }}</td>
                 <td>{{ item.data_hora[11:16] }}</td>
@@ -95,13 +96,10 @@ function iniciarCamera() {
         { facingMode: "environment" },
         { fps: 10, qrbox: { width: 280, height: 120 } },
         (decodedText) => {
-            // Código lido!
             document.getElementById('codigo_barras').value = decodedText;
-            document.getElementById('status-camera').textContent = 'Código: ' + decodedText;
+            document.getElementById('status-camera').textContent = 'EAN lido: ' + decodedText;
             navigator.vibrate?.(200);
             buscarProduto(decodedText);
-            
-            // Auto-focus no campo quantidade
             document.getElementById('quantidade').focus();
             document.getElementById('quantidade').select();
         },
@@ -141,6 +139,7 @@ function buscarProduto(ean) {
             .then(data => {
                 const preview = document.getElementById('produto-preview');
                 if (data.encontrado) {
+                    document.getElementById('preview-codigo').textContent = 'Cód: ' + (data.referencia || '—');
                     document.getElementById('preview-descricao').textContent = data.descricao;
                     document.getElementById('preview-marca').textContent = data.marca ? 'Marca: ' + data.marca : '';
                     document.getElementById('preview-preco').textContent = data.preco_final ? 
@@ -150,6 +149,7 @@ function buscarProduto(ean) {
                 } else {
                     preview.style.display = 'block';
                     preview.className = 'produto-card nao-encontrado';
+                    document.getElementById('preview-codigo').textContent = '';
                     document.getElementById('preview-descricao').textContent = '⚠️ Produto não cadastrado na base';
                     document.getElementById('preview-marca').textContent = '';
                     document.getElementById('preview-preco').textContent = '';

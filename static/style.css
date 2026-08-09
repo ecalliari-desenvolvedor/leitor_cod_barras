@@ -356,3 +356,18 @@ h2 {
     font-size: 14px;
     margin-right: 12px;
 }
+
+/* Código do produto no preview */
+.produto-card .codigo-produto {
+    font-size: 18px;
+    font-weight: bold;
+    color: #1a73e8;
+    margin-bottom: 4px;
+}
+
+/* Tabela - coluna código mais destacada */
+table td:first-child {
+    font-weight: 600;
+    color: #1a73e8;
+    white-space: nowrap;
+}
