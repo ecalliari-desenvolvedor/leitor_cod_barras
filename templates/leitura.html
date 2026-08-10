@@ -17,6 +17,7 @@
     <p id="preview-descricao"></p>
     <p id="preview-marca" class="marca"></p>
     <p id="preview-preco" class="preco"></p>
+    <p id="preview-acumulado" class="acumulado"></p>
 </div>
 
 <!-- Área da câmera -->
@@ -39,39 +40,39 @@
                    oninput="buscarProduto(this.value)">
         </div>
         <div class="form-group">
-            <label>Quantidade:</label>
+            <label>Quantidade a adicionar:</label>
             <input type="number" name="quantidade" id="quantidade" value="1" min="1">
         </div>
-        <button type="submit" class="btn-primario btn-full">✅ Registrar Item</button>
+        <button type="submit" class="btn-primario btn-full">➕ Adicionar ao Estoque</button>
     </form>
 </div>
 
-<!-- Últimas leituras -->
+<!-- Leituras acumuladas -->
 <div class="lista-area">
-    <h3>📝 Últimas Leituras</h3>
+    <h3>📝 Itens no Estoque</h3>
     {% if leituras %}
     <table>
         <thead>
             <tr>
                 <th>Cód.</th>
                 <th>Descrição</th>
-                <th>Qtd</th>
-                <th>Hora</th>
+                <th>Qtd Total</th>
+                <th>Última</th>
             </tr>
         </thead>
         <tbody>
-            {% for item in leituras[:15] %}
+            {% for item in leituras %}
             <tr>
                 <td><strong>{{ item.referencia }}</strong></td>
-                <td>{{ item.descricao[:30] }}{% if item.descricao|length > 30 %}...{% endif %}</td>
-                <td>{{ item.quantidade }}</td>
-                <td>{{ item.data_hora[11:16] }}</td>
+                <td>{{ item.descricao[:28] }}{% if item.descricao|length > 28 %}...{% endif %}</td>
+                <td class="qtd-total">{{ item.quantidade_total }}</td>
+                <td>{{ item.ultima_leitura[11:16] }}</td>
             </tr>
             {% endfor %}
         </tbody>
     </table>
     {% else %}
-    <p class="vazio">Nenhuma leitura registrada ainda.</p>
+    <p class="vazio">Nenhum item no estoque ainda.</p>
     {% endif %}
 </div>
 
@@ -144,6 +145,11 @@ function buscarProduto(ean) {
                     document.getElementById('preview-marca').textContent = data.marca ? 'Marca: ' + data.marca : '';
                     document.getElementById('preview-preco').textContent = data.preco_final ? 
                         'Preço: R$ ' + parseFloat(data.preco_final).toFixed(2) : '';
+                    
+                    const acumulado = data.quantidade_acumulada || 0;
+                    document.getElementById('preview-acumulado').textContent = 
+                        acumulado > 0 ? '🔢 Já no estoque: ' + acumulado + ' unid.' : '📦 Primeira leitura deste item';
+                    
                     preview.style.display = 'block';
                     preview.className = 'produto-card encontrado';
                 } else {
@@ -153,12 +159,12 @@ function buscarProduto(ean) {
                     document.getElementById('preview-descricao').textContent = '⚠️ Produto não cadastrado na base';
                     document.getElementById('preview-marca').textContent = '';
                     document.getElementById('preview-preco').textContent = '';
+                    document.getElementById('preview-acumulado').textContent = '';
                 }
             });
     }, 300);
 }
 
-// Auto-limpar e focar após submit
 document.getElementById('form-leitura').addEventListener('submit', function() {
     setTimeout(() => {
         document.getElementById('codigo_barras').value = '';

@@ -30,7 +30,6 @@ def init_db():
     conn = get_db()
     c = conn.cursor()
     
-    # Usuários
     c.execute('''
         CREATE TABLE IF NOT EXISTS usuarios (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -40,7 +39,6 @@ def init_db():
         )
     ''')
     
-    # Produtos (carregados do Excel)
     c.execute('''
         CREATE TABLE IF NOT EXISTS produtos (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -59,7 +57,6 @@ def init_db():
         )
     ''')
     
-    # Leituras de estoque
     c.execute('''
         CREATE TABLE IF NOT EXISTS leituras (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -73,7 +70,6 @@ def init_db():
         )
     ''')
     
-    # Usuário de teste
     senha_hash = generate_password_hash('123456')
     c.execute('''
         INSERT OR IGNORE INTO usuarios (id, username, password, nome)
@@ -160,54 +156,31 @@ def upload():
             
             try:
                 df = pd.read_excel(filepath, dtype=str)
-                
-                # Normalizar nomes das colunas
                 df.columns = [c.strip().lower().replace('.', '').replace(' ', '_') for c in df.columns]
                 
-                # Mapeamento de colunas
                 mapeamento = {
-                    'ref': 'referencia',
-                    'referencia': 'referencia',
-                    'ref.': 'referencia',
-                    'cod': 'referencia',
-                    'cod.': 'referencia',
-                    'código': 'referencia',
-                    'codigo': 'referencia',
-                    'descrição': 'descricao',
-                    'descricao': 'descricao',
+                    'ref': 'referencia', 'referencia': 'referencia', 'ref.': 'referencia',
+                    'cod': 'referencia', 'cod.': 'referencia', 'código': 'referencia', 'codigo': 'referencia',
+                    'descrição': 'descricao', 'descricao': 'descricao',
                     'marca': 'marca',
-                    'info': 'info',
-                    'info.': 'info',
-                    'lanç': 'lancamento',
-                    'lanc': 'lancamento',
-                    'lancamento': 'lancamento',
-                    'emb': 'embalagem',
-                    'embalagem': 'embalagem',
-                    'ean': 'ean',
-                    'código_de_barras': 'ean',
+                    'info': 'info', 'info.': 'info',
+                    'lanç': 'lancamento', 'lanc': 'lancamento', 'lancamento': 'lancamento',
+                    'emb': 'embalagem', 'embalagem': 'embalagem',
+                    'ean': 'ean', 'código_de_barras': 'ean',
                     'ncm': 'ncm',
-                    'preço': 'preco',
-                    'preco': 'preco',
-                    'ipi_(%)': 'ipi',
-                    'ipi': 'ipi',
-                    'ipi%': 'ipi',
-                    's.t._(%)': 'st',
-                    'st_(%)': 'st',
-                    'st': 'st',
-                    'st%': 'st',
-                    'preço_final': 'preco_final',
-                    'preco_final': 'preco_final',
+                    'preço': 'preco', 'preco': 'preco',
+                    'ipi_(%)': 'ipi', 'ipi': 'ipi', 'ipi%': 'ipi',
+                    's.t._(%)': 'st', 'st_(%)': 'st', 'st': 'st', 'st%': 'st',
+                    'preço_final': 'preco_final', 'preco_final': 'preco_final',
                 }
                 
                 df_renomeado = df.rename(columns=mapeamento)
                 
                 if 'ean' not in df_renomeado.columns:
-                    flash('Coluna EAN/Código de Barras não encontrada na planilha!', 'danger')
+                    flash('Coluna EAN/Código de Barras não encontrada!', 'danger')
                     return redirect(request.url)
                 
-                # Preencher campos ausentes
-                for campo in ['referencia', 'descricao', 'marca', 'info', 'lancamento', 
-                              'embalagem', 'ncm']:
+                for campo in ['referencia', 'descricao', 'marca', 'info', 'lancamento', 'embalagem', 'ncm']:
                     if campo not in df_renomeado.columns:
                         df_renomeado[campo] = ''
                 
@@ -215,13 +188,13 @@ def upload():
                     if campo not in df_renomeado.columns:
                         df_renomeado[campo] = 0.0
                 
-                # Converter numéricos
                 for campo in ['preco', 'ipi', 'st', 'preco_final']:
-                    df_renomeado[campo] = pd.to_numeric(df_renomeado[campo].astype(str).str.replace(',', '.'), errors='coerce').fillna(0)
+                    df_renomeado[campo] = pd.to_numeric(
+                        df_renomeado[campo].astype(str).str.replace(',', '.'), errors='coerce'
+                    ).fillna(0)
                 
                 conn = get_db()
                 c = conn.cursor()
-                
                 inseridos = 0
                 atualizados = 0
                 
@@ -254,10 +227,10 @@ def upload():
                     if existe:
                         c.execute('''
                             UPDATE produtos SET
-                                referencia = ?, descricao = ?, marca = ?, info = ?,
-                                lancamento = ?, embalagem = ?, ncm = ?, preco = ?,
-                                ipi = ?, st = ?, preco_final = ?
-                            WHERE ean = ?
+                                referencia=?, descricao=?, marca=?, info=?,
+                                lancamento=?, embalagem=?, ncm=?, preco=?,
+                                ipi=?, st=?, preco_final=?
+                            WHERE ean=?
                         ''', (dados['referencia'], dados['descricao'], dados['marca'],
                               dados['info'], dados['lancamento'], dados['embalagem'],
                               dados['ncm'], dados['preco'], dados['ipi'], dados['st'],
@@ -278,7 +251,7 @@ def upload():
                 conn.commit()
                 conn.close()
                 
-                flash(f'✅ Upload concluído! {inseridos} produtos novos, {atualizados} atualizados.', 'success')
+                flash(f'✅ {inseridos} produtos novos, {atualizados} atualizados.', 'success')
                 return redirect(url_for('leitura'))
                 
             except Exception as e:
@@ -294,7 +267,7 @@ def upload():
     return render_template('upload.html', total_produtos=total_produtos)
 
 # ------------------------------------------------------------
-# LEITURA DE ESTOQUE
+# LEITURA DE ESTOQUE — COM SOMA AUTOMÁTICA
 # ------------------------------------------------------------
 
 @app.route('/leitura', methods=['GET', 'POST'])
@@ -304,14 +277,14 @@ def leitura():
     
     if request.method == 'POST':
         codigo = request.form.get('codigo_barras', '').strip()
-        quantidade = request.form.get('quantidade', '1').strip()
+        quantidade_str = request.form.get('quantidade', '1').strip()
         
         if not codigo:
             flash('Código de barras não pode estar vazio!', 'warning')
             return redirect(url_for('leitura'))
         
         try:
-            qtd = int(quantidade)
+            qtd = int(quantidade_str)
             if qtd <= 0:
                 qtd = 1
         except:
@@ -322,51 +295,87 @@ def leitura():
         
         conn = get_db()
         c = conn.cursor()
-        c.execute('''
-            INSERT INTO leituras (usuario_id, produto_id, codigo_barras, quantidade, data_hora)
-            VALUES (?, ?, ?, ?, ?)
-        ''', (session['user_id'], produto_id, codigo, qtd, datetime.now().isoformat()))
+        
+        # Verifica se já existe leitura deste EAN para este usuário
+        existente = c.execute('''
+            SELECT id, quantidade FROM leituras 
+            WHERE usuario_id = ? AND codigo_barras = ?
+            ORDER BY data_hora DESC LIMIT 1
+        ''', (session['user_id'], codigo)).fetchone()
+        
+        if existente:
+            # Soma à quantidade existente
+            nova_qtd = existente['quantidade'] + qtd
+            c.execute('''
+                UPDATE leituras 
+                SET quantidade = ?, data_hora = ?
+                WHERE id = ?
+            ''', (nova_qtd, datetime.now().isoformat(), existente['id']))
+            
+            if produto:
+                flash(f'➕ {produto["descricao"][:35]}... — Total agora: {nova_qtd}', 'success')
+            else:
+                flash(f'➕ Código {codigo} — Total agora: {nova_qtd}', 'success')
+        else:
+            # Insere novo registro
+            c.execute('''
+                INSERT INTO leituras (usuario_id, produto_id, codigo_barras, quantidade, data_hora)
+                VALUES (?, ?, ?, ?, ?)
+            ''', (session['user_id'], produto_id, codigo, qtd, datetime.now().isoformat()))
+            
+            if produto:
+                flash(f'✅ {produto["descricao"][:35]}... — Qtd: {qtd}', 'success')
+            else:
+                flash(f'⚠️ Código {codigo} registrado, mas NÃO ENCONTRADO na base.', 'warning')
+        
         conn.commit()
         conn.close()
-        
-        if produto:
-            flash(f'✅ {produto["descricao"][:40]}... — Qtd: {qtd}', 'success')
-        else:
-            flash(f'⚠️ Código {codigo} registrado, mas NÃO ENCONTRADO na base de produtos.', 'warning')
-        
         return redirect(url_for('leitura'))
     
-    # Buscar leituras do usuário com dados do produto
+    # Mostra leituras AGRUPADAS por produto (soma as quantidades)
     conn = get_db()
     leituras = conn.execute('''
-        SELECT l.codigo_barras, l.quantidade, l.data_hora, 
-               COALESCE(p.referencia, '—') as referencia,
-               COALESCE(p.descricao, '— Não cadastrado —') as descricao,
-               COALESCE(p.marca, '') as marca
+        SELECT 
+            l.codigo_barras,
+            COALESCE(MAX(p.referencia), '—') as referencia,
+            COALESCE(MAX(p.descricao), '— Não cadastrado —') as descricao,
+            COALESCE(MAX(p.marca), '') as marca,
+            SUM(l.quantidade) as quantidade_total,
+            MAX(l.data_hora) as ultima_leitura
         FROM leituras l
         LEFT JOIN produtos p ON l.produto_id = p.id
-        WHERE l.usuario_id = ? 
-        ORDER BY l.data_hora DESC
+        WHERE l.usuario_id = ?
+        GROUP BY l.codigo_barras
+        ORDER BY ultima_leitura DESC
     ''', (session['user_id'],)).fetchall()
     conn.close()
     
     return render_template('leitura.html', leituras=leituras, user_name=session['user_name'])
 
 # ------------------------------------------------------------
-# BUSCA AJAX DE PRODUTO
+# BUSCA AJAX
 # ------------------------------------------------------------
 
 @app.route('/buscar_produto/<ean>')
 def buscar_produto_ajax(ean):
     produto = buscar_produto_por_ean(ean)
     if produto:
+        # Verifica quantidade já acumulada deste EAN
+        conn = get_db()
+        acumulado = conn.execute('''
+            SELECT SUM(quantidade) as total FROM leituras 
+            WHERE usuario_id = ? AND codigo_barras = ?
+        ''', (session.get('user_id', 0), ean)).fetchone()
+        conn.close()
+        
         return {
             'encontrado': True,
             'referencia': produto['referencia'],
             'descricao': produto['descricao'],
             'marca': produto['marca'],
             'preco': produto['preco'],
-            'preco_final': produto['preco_final']
+            'preco_final': produto['preco_final'],
+            'quantidade_acumulada': acumulado['total'] or 0
         }
     return {'encontrado': False}
 
@@ -382,17 +391,17 @@ def relatorio():
     conn = get_db()
     resumo = conn.execute('''
         SELECT 
-            COALESCE(p.referencia, '—') as referencia,
-            COALESCE(p.descricao, 'Não cadastrado') as descricao,
-            COALESCE(p.marca, '') as marca,
-            COALESCE(p.preco_final, 0) as preco_final,
+            COALESCE(MAX(p.referencia), '—') as referencia,
+            COALESCE(MAX(p.descricao), 'Não cadastrado') as descricao,
+            COALESCE(MAX(p.marca), '') as marca,
+            COALESCE(MAX(p.preco_final), 0) as preco_final,
             SUM(l.quantidade) as total_qtd,
             COUNT(*) as total_registros,
             MAX(l.data_hora) as ultima_leitura
         FROM leituras l
         LEFT JOIN produtos p ON l.produto_id = p.id
         WHERE l.usuario_id = ? 
-        GROUP BY p.referencia, p.descricao, p.marca, p.preco_final
+        GROUP BY l.codigo_barras
         ORDER BY ultima_leitura DESC
     ''', (session['user_id'],)).fetchall()
     
@@ -413,17 +422,17 @@ def exportar_csv():
     conn = get_db()
     dados = conn.execute('''
         SELECT 
-            COALESCE(p.referencia, '—') as referencia,
-            COALESCE(p.descricao, 'Não cadastrado') as descricao,
-            COALESCE(p.marca, '') as marca,
-            COALESCE(p.preco_final, 0) as preco_final,
+            COALESCE(MAX(p.referencia), '—') as referencia,
+            COALESCE(MAX(p.descricao), 'Não cadastrado') as descricao,
+            COALESCE(MAX(p.marca), '') as marca,
+            COALESCE(MAX(p.preco_final), 0) as preco_final,
             SUM(l.quantidade) as total_qtd,
             COUNT(*) as total_registros,
             MAX(l.data_hora) as ultima_leitura
         FROM leituras l
         LEFT JOIN produtos p ON l.produto_id = p.id
         WHERE l.usuario_id = ? 
-        GROUP BY p.referencia, p.descricao, p.marca, p.preco_final
+        GROUP BY l.codigo_barras
     ''', (session['user_id'],)).fetchall()
     conn.close()
     

@@ -371,3 +371,26 @@ table td:first-child {
     color: #1a73e8;
     white-space: nowrap;
 }
+
+/* Quantidade total destacada */
+.qtd-total {
+    font-weight: bold;
+    font-size: 16px;
+    color: #1a73e8;
+    text-align: center;
+}
+
+/* Acumulado no preview */
+.produto-card .acumulado {
+    font-size: 13px;
+    color: #34a853;
+    font-weight: 600;
+    margin-top: 6px;
+    padding-top: 6px;
+    border-top: 1px dashed #c8e6c9;
+}
+
+/* Não cadastrado */
+.produto-card.nao-encontrado .acumulado {
+    display: none;
+}
