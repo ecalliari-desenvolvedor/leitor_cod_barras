@@ -30,7 +30,7 @@
     <p id="status-camera" class="status-text">Toque em "Iniciar Câmera" para ativar</p>
 </div>
 
-<!-- Formulário -->
+<!-- Formulário de leitura -->
 <div class="form-area">
     <form method="POST" id="form-leitura">
         <div class="form-group">
@@ -47,7 +47,48 @@
     </form>
 </div>
 
-<!-- Leituras acumuladas -->
+<!-- Botão de cadastro rápido (aparece quando não encontra) -->
+<div id="cadastro-rapido-btn" style="display:none; margin-bottom: 15px;">
+    <button class="btn-aviso btn-full" onclick="abrirModalCadastro()">
+        ➕ Produto não cadastrado. Clique para cadastrar
+    </button>
+</div>
+
+<!-- Modal de Cadastro Rápido -->
+<div id="modal-cadastro" class="modal" style="display:none;">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3>📝 Cadastrar Produto</h3>
+            <button class="btn-fechar" onclick="fecharModalCadastro()">✕</button>
+        </div>
+        <form method="POST" action="{{ url_for('cadastrar_produto_rapido') }}">
+            <div class="form-group">
+                <label>EAN (Código de Barras):</label>
+                <input type="text" name="ean" id="cad-ean" readonly>
+            </div>
+            <div class="form-group">
+                <label>Cód. do Produto (Ref.):</label>
+                <input type="text" name="referencia" id="cad-referencia" placeholder="Ex: 300/1" autofocus>
+            </div>
+            <div class="form-group">
+                <label>Descrição: *</label>
+                <input type="text" name="descricao" id="cad-descricao" placeholder="Ex: TRINCHA MEDIA P/ PINTURA" required>
+            </div>
+            <div class="form-group">
+                <label>Marca:</label>
+                <input type="text" name="marca" id="cad-marca" placeholder="Ex: ATLAS PINT. CONST.">
+            </div>
+            <div class="form-group">
+                <label>Preço Final (R$):</label>
+                <input type="text" name="preco_final" id="cad-preco" placeholder="1,76">
+            </div>
+            <button type="submit" class="btn-primario btn-full">💾 Salvar Produto</button>
+            <button type="button" class="btn-secundario btn-full" onclick="fecharModalCadastro()" style="margin-top:8px;">Cancelar</button>
+        </form>
+    </div>
+</div>
+
+<!-- Itens no estoque -->
 <div class="lista-area">
     <h3>📝 Itens no Estoque</h3>
     {% if leituras %}
@@ -87,6 +128,7 @@
 let html5QrCode;
 let isScanning = false;
 let buscaTimeout;
+let eanAtual = '';
 
 function iniciarCamera() {
     document.getElementById('status-camera').textContent = 'Iniciando leitor...';
@@ -129,6 +171,11 @@ function pararCamera() {
 
 function buscarProduto(ean) {
     clearTimeout(buscaTimeout);
+    eanAtual = ean;
+    
+    // Esconde botão de cadastro enquanto busca
+    document.getElementById('cadastro-rapido-btn').style.display = 'none';
+    
     if (ean.length < 8) {
         document.getElementById('produto-preview').style.display = 'none';
         return;
@@ -139,6 +186,8 @@ function buscarProduto(ean) {
             .then(r => r.json())
             .then(data => {
                 const preview = document.getElementById('produto-preview');
+                const btnCadastro = document.getElementById('cadastro-rapido-btn');
+                
                 if (data.encontrado) {
                     document.getElementById('preview-codigo').textContent = 'Cód: ' + (data.referencia || '—');
                     document.getElementById('preview-descricao').textContent = data.descricao;
@@ -152,6 +201,7 @@ function buscarProduto(ean) {
                     
                     preview.style.display = 'block';
                     preview.className = 'produto-card encontrado';
+                    btnCadastro.style.display = 'none';
                 } else {
                     preview.style.display = 'block';
                     preview.className = 'produto-card nao-encontrado';
@@ -160,16 +210,40 @@ function buscarProduto(ean) {
                     document.getElementById('preview-marca').textContent = '';
                     document.getElementById('preview-preco').textContent = '';
                     document.getElementById('preview-acumulado').textContent = '';
+                    
+                    // Mostra botão de cadastro rápido
+                    btnCadastro.style.display = 'block';
                 }
             });
     }, 300);
 }
+
+function abrirModalCadastro() {
+    document.getElementById('cad-ean').value = eanAtual;
+    document.getElementById('modal-cadastro').style.display = 'flex';
+    setTimeout(() => {
+        document.getElementById('cad-referencia').focus();
+    }, 100);
+}
+
+function fecharModalCadastro() {
+    document.getElementById('modal-cadastro').style.display = 'none';
+    document.getElementById('cadastro-rapido-btn').style.display = 'none';
+}
+
+// Fecha modal ao clicar fora
+document.getElementById('modal-cadastro').addEventListener('click', function(e) {
+    if (e.target === this) {
+        fecharModalCadastro();
+    }
+});
 
 document.getElementById('form-leitura').addEventListener('submit', function() {
     setTimeout(() => {
         document.getElementById('codigo_barras').value = '';
         document.getElementById('quantidade').value = '1';
         document.getElementById('produto-preview').style.display = 'none';
+        document.getElementById('cadastro-rapido-btn').style.display = 'none';
         document.getElementById('codigo_barras').focus();
     }, 100);
 });

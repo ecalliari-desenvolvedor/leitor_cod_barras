@@ -463,6 +463,49 @@ def limpar():
     flash('Todos os registros foram apagados!', 'info')
     return redirect(url_for('leitura'))
 
+# ------------------------------------------------------------
+# CADASTRO RÁPIDO DE PRODUTO (quando EAN não existe)
+# ------------------------------------------------------------
+
+@app.route('/cadastrar_produto_rapido', methods=['POST'])
+def cadastrar_produto_rapido():
+    if 'user_id' not in session:
+        return redirect(url_for('login'))
+    
+    ean = request.form.get('ean', '').strip()
+    referencia = request.form.get('referencia', '').strip()
+    descricao = request.form.get('descricao', '').strip()
+    marca = request.form.get('marca', '').strip()
+    preco_final = request.form.get('preco_final', '0').strip().replace(',', '.')
+    
+    if not ean or not descricao:
+        flash('EAN e Descrição são obrigatórios!', 'danger')
+        return redirect(url_for('leitura'))
+    
+    try:
+        preco = float(preco_final) if preco_final else 0.0
+    except:
+        preco = 0.0
+    
+    conn = get_db()
+    c = conn.cursor()
+    
+    # Verifica se EAN já existe
+    existe = c.execute('SELECT id FROM produtos WHERE ean = ?', (ean,)).fetchone()
+    
+    if existe:
+        flash('Este EAN já está cadastrado!', 'warning')
+    else:
+        c.execute('''
+            INSERT INTO produtos (referencia, descricao, marca, ean, preco_final)
+            VALUES (?, ?, ?, ?, ?)
+        ''', (referencia, descricao, marca, ean, preco))
+        conn.commit()
+        flash(f'✅ Produto "{descricao}" cadastrado com sucesso!', 'success')
+    
+    conn.close()
+    return redirect(url_for('leitura'))
+
 if __name__ == '__main__':
     init_db()
     app.run(host='0.0.0.0', port=5000, debug=True)
