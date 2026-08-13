@@ -64,6 +64,7 @@ def init_db():
             produto_id INTEGER,
             codigo_barras TEXT NOT NULL,
             quantidade INTEGER NOT NULL,
+            unidade TEXT NOT NULL DEFAULT 'UN',
             data_hora TEXT NOT NULL,
             FOREIGN KEY (usuario_id) REFERENCES usuarios (id),
             FOREIGN KEY (produto_id) REFERENCES produtos (id)
@@ -267,7 +268,7 @@ def upload():
     return render_template('upload.html', total_produtos=total_produtos)
 
 # ------------------------------------------------------------
-# LEITURA DE ESTOQUE — COM SOMA AUTOMÁTICA
+# LEITURA DE ESTOQUE — COM UNIDADE E SOMA AUTOMÁTICA
 # ------------------------------------------------------------
 
 @app.route('/leitura', methods=['GET', 'POST'])
@@ -278,6 +279,7 @@ def leitura():
     if request.method == 'POST':
         codigo = request.form.get('codigo_barras', '').strip()
         quantidade_str = request.form.get('quantidade', '1').strip()
+        unidade = request.form.get('unidade', 'UN').strip().upper()
         
         if not codigo:
             flash('Código de barras não pode estar vazio!', 'warning')
@@ -290,21 +292,23 @@ def leitura():
         except:
             qtd = 1
         
+        if not unidade:
+            unidade = 'UN'
+        
         produto = buscar_produto_por_ean(codigo)
         produto_id = produto['id'] if produto else None
         
         conn = get_db()
         c = conn.cursor()
         
-        # Verifica se já existe leitura deste EAN para este usuário
+        # Verifica se já existe leitura deste EAN + UNIDADE para este usuário
         existente = c.execute('''
             SELECT id, quantidade FROM leituras 
-            WHERE usuario_id = ? AND codigo_barras = ?
+            WHERE usuario_id = ? AND codigo_barras = ? AND unidade = ?
             ORDER BY data_hora DESC LIMIT 1
-        ''', (session['user_id'], codigo)).fetchone()
+        ''', (session['user_id'], codigo, unidade)).fetchone()
         
         if existente:
-            # Soma à quantidade existente
             nova_qtd = existente['quantidade'] + qtd
             c.execute('''
                 UPDATE leituras 
@@ -313,26 +317,25 @@ def leitura():
             ''', (nova_qtd, datetime.now().isoformat(), existente['id']))
             
             if produto:
-                flash(f'➕ {produto["descricao"][:35]}... — Total agora: {nova_qtd}', 'success')
+                flash(f'➕ {produto["descricao"][:35]}... ({unidade}) — Total: {nova_qtd}', 'success')
             else:
-                flash(f'➕ Código {codigo} — Total agora: {nova_qtd}', 'success')
+                flash(f'➕ Código {codigo} ({unidade}) — Total: {nova_qtd}', 'success')
         else:
-            # Insere novo registro
             c.execute('''
-                INSERT INTO leituras (usuario_id, produto_id, codigo_barras, quantidade, data_hora)
-                VALUES (?, ?, ?, ?, ?)
-            ''', (session['user_id'], produto_id, codigo, qtd, datetime.now().isoformat()))
+                INSERT INTO leituras (usuario_id, produto_id, codigo_barras, quantidade, unidade, data_hora)
+                VALUES (?, ?, ?, ?, ?, ?)
+            ''', (session['user_id'], produto_id, codigo, qtd, unidade, datetime.now().isoformat()))
             
             if produto:
-                flash(f'✅ {produto["descricao"][:35]}... — Qtd: {qtd}', 'success')
+                flash(f'✅ {produto["descricao"][:35]}... ({unidade}) — Qtd: {qtd}', 'success')
             else:
-                flash(f'⚠️ Código {codigo} registrado, mas NÃO ENCONTRADO na base.', 'warning')
+                flash(f'⚠️ Código {codigo} ({unidade}) — Qtd: {qtd} (não cadastrado)', 'warning')
         
         conn.commit()
         conn.close()
         return redirect(url_for('leitura'))
     
-    # Mostra leituras AGRUPADAS por produto (soma as quantidades)
+    # Mostra leituras AGRUPADAS por produto + unidade
     conn = get_db()
     leituras = conn.execute('''
         SELECT 
@@ -340,12 +343,13 @@ def leitura():
             COALESCE(MAX(p.referencia), '—') as referencia,
             COALESCE(MAX(p.descricao), '— Não cadastrado —') as descricao,
             COALESCE(MAX(p.marca), '') as marca,
+            l.unidade,
             SUM(l.quantidade) as quantidade_total,
             MAX(l.data_hora) as ultima_leitura
         FROM leituras l
         LEFT JOIN produtos p ON l.produto_id = p.id
         WHERE l.usuario_id = ?
-        GROUP BY l.codigo_barras
+        GROUP BY l.codigo_barras, l.unidade
         ORDER BY ultima_leitura DESC
     ''', (session['user_id'],)).fetchall()
     conn.close()
@@ -360,13 +364,15 @@ def leitura():
 def buscar_produto_ajax(ean):
     produto = buscar_produto_por_ean(ean)
     if produto:
-        # Verifica quantidade já acumulada deste EAN
         conn = get_db()
         acumulado = conn.execute('''
-            SELECT SUM(quantidade) as total FROM leituras 
+            SELECT unidade, SUM(quantidade) as total FROM leituras 
             WHERE usuario_id = ? AND codigo_barras = ?
-        ''', (session.get('user_id', 0), ean)).fetchone()
+            GROUP BY unidade
+        ''', (session.get('user_id', 0), ean)).fetchall()
         conn.close()
+        
+        unidades = {row['unidade']: row['total'] for row in acumulado}
         
         return {
             'encontrado': True,
@@ -375,96 +381,12 @@ def buscar_produto_ajax(ean):
             'marca': produto['marca'],
             'preco': produto['preco'],
             'preco_final': produto['preco_final'],
-            'quantidade_acumulada': acumulado['total'] or 0
+            'unidades_acumuladas': unidades
         }
     return {'encontrado': False}
 
 # ------------------------------------------------------------
-# RELATÓRIO
-# ------------------------------------------------------------
-
-@app.route('/relatorio')
-def relatorio():
-    if 'user_id' not in session:
-        return redirect(url_for('login'))
-    
-    conn = get_db()
-    resumo = conn.execute('''
-        SELECT 
-            COALESCE(MAX(p.referencia), '—') as referencia,
-            COALESCE(MAX(p.descricao), 'Não cadastrado') as descricao,
-            COALESCE(MAX(p.marca), '') as marca,
-            COALESCE(MAX(p.preco_final), 0) as preco_final,
-            SUM(l.quantidade) as total_qtd,
-            COUNT(*) as total_registros,
-            MAX(l.data_hora) as ultima_leitura
-        FROM leituras l
-        LEFT JOIN produtos p ON l.produto_id = p.id
-        WHERE l.usuario_id = ? 
-        GROUP BY l.codigo_barras
-        ORDER BY ultima_leitura DESC
-    ''', (session['user_id'],)).fetchall()
-    
-    total_geral = conn.execute('''
-        SELECT SUM(quantidade) FROM leituras WHERE usuario_id = ?
-    ''', (session['user_id'],)).fetchone()[0] or 0
-    
-    conn.close()
-    
-    return render_template('relatorio.html', resumo=resumo, 
-                           total_geral=total_geral, user_name=session['user_name'])
-
-@app.route('/exportar_csv')
-def exportar_csv():
-    if 'user_id' not in session:
-        return redirect(url_for('login'))
-    
-    conn = get_db()
-    dados = conn.execute('''
-        SELECT 
-            COALESCE(MAX(p.referencia), '—') as referencia,
-            COALESCE(MAX(p.descricao), 'Não cadastrado') as descricao,
-            COALESCE(MAX(p.marca), '') as marca,
-            COALESCE(MAX(p.preco_final), 0) as preco_final,
-            SUM(l.quantidade) as total_qtd,
-            COUNT(*) as total_registros,
-            MAX(l.data_hora) as ultima_leitura
-        FROM leituras l
-        LEFT JOIN produtos p ON l.produto_id = p.id
-        WHERE l.usuario_id = ? 
-        GROUP BY l.codigo_barras
-    ''', (session['user_id'],)).fetchall()
-    conn.close()
-    
-    output = io.StringIO()
-    writer = csv.writer(output)
-    writer.writerow(['Codigo', 'Descricao', 'Marca', 'Preco_Final', 'Qtd_Total', 'Total_Registros', 'Ultima_Leitura'])
-    for row in dados:
-        writer.writerow([row['referencia'], row['descricao'], row['marca'],
-                         row['preco_final'], row['total_qtd'], row['total_registros'],
-                         row['ultima_leitura'][:16]])
-    
-    return Response(
-        output.getvalue(),
-        mimetype='text/csv',
-        headers={'Content-Disposition': 'attachment; filename=relatorio_estoque.csv'}
-    )
-
-@app.route('/limpar')
-def limpar():
-    if 'user_id' not in session:
-        return redirect(url_for('login'))
-    
-    conn = get_db()
-    conn.execute('DELETE FROM leituras WHERE usuario_id = ?', (session['user_id'],))
-    conn.commit()
-    conn.close()
-    
-    flash('Todos os registros foram apagados!', 'info')
-    return redirect(url_for('leitura'))
-
-# ------------------------------------------------------------
-# CADASTRO RÁPIDO DE PRODUTO (quando EAN não existe)
+# CADASTRO RÁPIDO DE PRODUTO
 # ------------------------------------------------------------
 
 @app.route('/cadastrar_produto_rapido', methods=['POST'])
@@ -489,8 +411,6 @@ def cadastrar_produto_rapido():
     
     conn = get_db()
     c = conn.cursor()
-    
-    # Verifica se EAN já existe
     existe = c.execute('SELECT id FROM produtos WHERE ean = ?', (ean,)).fetchone()
     
     if existe:
@@ -504,6 +424,92 @@ def cadastrar_produto_rapido():
         flash(f'✅ Produto "{descricao}" cadastrado com sucesso!', 'success')
     
     conn.close()
+    return redirect(url_for('leitura'))
+
+# ------------------------------------------------------------
+# RELATÓRIO
+# ------------------------------------------------------------
+
+@app.route('/relatorio')
+def relatorio():
+    if 'user_id' not in session:
+        return redirect(url_for('login'))
+    
+    conn = get_db()
+    resumo = conn.execute('''
+        SELECT 
+            COALESCE(MAX(p.referencia), '—') as referencia,
+            COALESCE(MAX(p.descricao), 'Não cadastrado') as descricao,
+            COALESCE(MAX(p.marca), '') as marca,
+            COALESCE(MAX(p.preco_final), 0) as preco_final,
+            l.unidade,
+            SUM(l.quantidade) as total_qtd,
+            COUNT(*) as total_registros,
+            MAX(l.data_hora) as ultima_leitura
+        FROM leituras l
+        LEFT JOIN produtos p ON l.produto_id = p.id
+        WHERE l.usuario_id = ? 
+        GROUP BY l.codigo_barras, l.unidade
+        ORDER BY ultima_leitura DESC
+    ''', (session['user_id'],)).fetchall()
+    
+    total_geral = conn.execute('''
+        SELECT SUM(quantidade) FROM leituras WHERE usuario_id = ?
+    ''', (session['user_id'],)).fetchone()[0] or 0
+    
+    conn.close()
+    
+    return render_template('relatorio.html', resumo=resumo, 
+                           total_geral=total_geral, user_name=session['user_name'])
+
+@app.route('/exportar_csv')
+def exportar_csv():
+    if 'user_id' not in session:
+        return redirect(url_for('login'))
+    
+    conn = get_db()
+    dados = conn.execute('''
+        SELECT 
+            COALESCE(MAX(p.referencia), '—') as referencia,
+            COALESCE(MAX(p.descricao), 'Não cadastrado') as descricao,
+            COALESCE(MAX(p.marca), '') as marca,
+            COALESCE(MAX(p.preco_final), 0) as preco_final,
+            l.unidade,
+            SUM(l.quantidade) as total_qtd,
+            COUNT(*) as total_registros,
+            MAX(l.data_hora) as ultima_leitura
+        FROM leituras l
+        LEFT JOIN produtos p ON l.produto_id = p.id
+        WHERE l.usuario_id = ? 
+        GROUP BY l.codigo_barras, l.unidade
+    ''', (session['user_id'],)).fetchall()
+    conn.close()
+    
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(['Codigo', 'Descricao', 'Marca', 'Unidade', 'Preco_Final', 'Qtd_Total', 'Total_Registros', 'Ultima_Leitura'])
+    for row in dados:
+        writer.writerow([row['referencia'], row['descricao'], row['marca'], row['unidade'],
+                         row['preco_final'], row['total_qtd'], row['total_registros'],
+                         row['ultima_leitura'][:16]])
+    
+    return Response(
+        output.getvalue(),
+        mimetype='text/csv',
+        headers={'Content-Disposition': 'attachment; filename=relatorio_estoque.csv'}
+    )
+
+@app.route('/limpar')
+def limpar():
+    if 'user_id' not in session:
+        return redirect(url_for('login'))
+    
+    conn = get_db()
+    conn.execute('DELETE FROM leituras WHERE usuario_id = ?', (session['user_id'],))
+    conn.commit()
+    conn.close()
+    
+    flash('Todos os registros foram apagados!', 'info')
     return redirect(url_for('leitura'))
 
 if __name__ == '__main__':

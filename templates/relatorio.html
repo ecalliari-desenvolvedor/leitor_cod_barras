@@ -17,7 +17,7 @@
         <tr>
             <th>Cód.</th>
             <th>Descrição</th>
-            <th>Marca</th>
+            <th>Und</th>
             <th>Preço</th>
             <th>Qtd</th>
             <th>Reg.</th>
@@ -27,10 +27,10 @@
         {% for item in resumo %}
         <tr>
             <td><strong>{{ item.referencia }}</strong></td>
-            <td>{{ item.descricao[:35] }}{% if item.descricao|length > 35 %}...{% endif %}</td>
-            <td>{{ item.marca }}</td>
+            <td>{{ item.descricao[:30] }}{% if item.descricao|length > 30 %}...{% endif %}</td>
+            <td class="unidade-tag">{{ item.unidade }}</td>
             <td>R$ {{ "%.2f"|format(item.preco_final) }}</td>
-            <td>{{ item.total_qtd }}</td>
+            <td class="qtd-total">{{ item.total_qtd }}</td>
             <td>{{ item.total_registros }}</td>
         </tr>
         {% endfor %}

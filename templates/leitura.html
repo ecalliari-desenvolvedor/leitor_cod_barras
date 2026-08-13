@@ -17,7 +17,7 @@
     <p id="preview-descricao"></p>
     <p id="preview-marca" class="marca"></p>
     <p id="preview-preco" class="preco"></p>
-    <p id="preview-acumulado" class="acumulado"></p>
+    <div id="preview-acumulado" class="acumulado"></div>
 </div>
 
 <!-- Área da câmera -->
@@ -39,15 +39,34 @@
                    placeholder="Escaneie ou digite..." required autofocus
                    oninput="buscarProduto(this.value)">
         </div>
-        <div class="form-group">
-            <label>Quantidade a adicionar:</label>
-            <input type="number" name="quantidade" id="quantidade" value="1" min="1">
+        
+        <div class="form-row">
+            <div class="form-group" style="flex: 1;">
+                <label>Quantidade:</label>
+                <input type="number" name="quantidade" id="quantidade" value="1" min="1">
+            </div>
+            <div class="form-group" style="flex: 1;">
+                <label>Unidade:</label>
+                <select name="unidade" id="unidade">
+                    <option value="UN">UN</option>
+                    <option value="CX">CX</option>
+                    <option value="PÇ">PÇ</option>
+                    <option value="KG">KG</option>
+                    <option value="MT">MT</option>
+                    <option value="LT">LT</option>
+                    <option value="PAR">PAR</option>
+                    <option value="RL">RL</option>
+                    <option value="BD">BD</option>
+                    <option value="GL">GL</option>
+                </select>
+            </div>
         </div>
+        
         <button type="submit" class="btn-primario btn-full">➕ Adicionar ao Estoque</button>
     </form>
 </div>
 
-<!-- Botão de cadastro rápido (aparece quando não encontra) -->
+<!-- Botão de cadastro rápido -->
 <div id="cadastro-rapido-btn" style="display:none; margin-bottom: 15px;">
     <button class="btn-aviso btn-full" onclick="abrirModalCadastro()">
         ➕ Produto não cadastrado. Clique para cadastrar
@@ -97,7 +116,8 @@
             <tr>
                 <th>Cód.</th>
                 <th>Descrição</th>
-                <th>Qtd Total</th>
+                <th>Und</th>
+                <th>Qtd</th>
                 <th>Última</th>
             </tr>
         </thead>
@@ -105,7 +125,8 @@
             {% for item in leituras %}
             <tr>
                 <td><strong>{{ item.referencia }}</strong></td>
-                <td>{{ item.descricao[:28] }}{% if item.descricao|length > 28 %}...{% endif %}</td>
+                <td>{{ item.descricao[:24] }}{% if item.descricao|length > 24 %}...{% endif %}</td>
+                <td class="unidade-tag">{{ item.unidade }}</td>
                 <td class="qtd-total">{{ item.quantidade_total }}</td>
                 <td>{{ item.ultima_leitura[11:16] }}</td>
             </tr>
@@ -172,8 +193,6 @@ function pararCamera() {
 function buscarProduto(ean) {
     clearTimeout(buscaTimeout);
     eanAtual = ean;
-    
-    // Esconde botão de cadastro enquanto busca
     document.getElementById('cadastro-rapido-btn').style.display = 'none';
     
     if (ean.length < 8) {
@@ -187,6 +206,7 @@ function buscarProduto(ean) {
             .then(data => {
                 const preview = document.getElementById('produto-preview');
                 const btnCadastro = document.getElementById('cadastro-rapido-btn');
+                const acumuladoDiv = document.getElementById('preview-acumulado');
                 
                 if (data.encontrado) {
                     document.getElementById('preview-codigo').textContent = 'Cód: ' + (data.referencia || '—');
@@ -195,9 +215,17 @@ function buscarProduto(ean) {
                     document.getElementById('preview-preco').textContent = data.preco_final ? 
                         'Preço: R$ ' + parseFloat(data.preco_final).toFixed(2) : '';
                     
-                    const acumulado = data.quantidade_acumulada || 0;
-                    document.getElementById('preview-acumulado').textContent = 
-                        acumulado > 0 ? '🔢 Já no estoque: ' + acumulado + ' unid.' : '📦 Primeira leitura deste item';
+                    // Mostra acumulado por unidade
+                    let html = '';
+                    if (data.unidades_acumuladas && Object.keys(data.unidades_acumuladas).length > 0) {
+                        html = '<strong>📦 No estoque:</strong><br>';
+                        for (const [und, qtd] of Object.entries(data.unidades_acumuladas)) {
+                            html += `<span class="und-badge">${und}: ${qtd}</span> `;
+                        }
+                    } else {
+                        html = '📦 Primeira leitura deste item';
+                    }
+                    acumuladoDiv.innerHTML = html;
                     
                     preview.style.display = 'block';
                     preview.className = 'produto-card encontrado';
@@ -209,9 +237,7 @@ function buscarProduto(ean) {
                     document.getElementById('preview-descricao').textContent = '⚠️ Produto não cadastrado na base';
                     document.getElementById('preview-marca').textContent = '';
                     document.getElementById('preview-preco').textContent = '';
-                    document.getElementById('preview-acumulado').textContent = '';
-                    
-                    // Mostra botão de cadastro rápido
+                    acumuladoDiv.innerHTML = '';
                     btnCadastro.style.display = 'block';
                 }
             });
@@ -231,7 +257,6 @@ function fecharModalCadastro() {
     document.getElementById('cadastro-rapido-btn').style.display = 'none';
 }
 
-// Fecha modal ao clicar fora
 document.getElementById('modal-cadastro').addEventListener('click', function(e) {
     if (e.target === this) {
         fecharModalCadastro();
@@ -242,6 +267,7 @@ document.getElementById('form-leitura').addEventListener('submit', function() {
     setTimeout(() => {
         document.getElementById('codigo_barras').value = '';
         document.getElementById('quantidade').value = '1';
+        document.getElementById('unidade').value = 'UN';
         document.getElementById('produto-preview').style.display = 'none';
         document.getElementById('cadastro-rapido-btn').style.display = 'none';
         document.getElementById('codigo_barras').focus();
